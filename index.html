@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Excel Splitter</title>
+  <meta name="description" content="Split large Excel files by column value and download as a ZIP — all in your browser, no upload required." />
+
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- App Styles -->
+  <link rel="stylesheet" href="style.css" />
+
+  <!-- CDN Libraries (loaded before app.js) -->
+  <!-- SheetJS -->
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <!-- JSZip -->
+  <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+  <!-- FileSaver.js -->
+  <script src="https://cdn.jsdelivr.net/npm/file-saver@2.0.5/dist/FileSaver.min.js"></script>
+</head>
+<body>
+
+<div class="page-wrapper">
+
+  <!-- ── Header ──────────────────────────────────────────── -->
+  <header class="app-header">
+    <div class="logo">
+      <div class="logo-icon" aria-hidden="true">
+        <!-- scissors-like split icon -->
+        <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+          <path d="M6 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm0 12a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM20 4 8.12 15.88M14.47 14.48 20 20M8.12 8.12 12 12"/>
+        </svg>
+      </div>
+      <h1>Excel Splitter</h1>
+    </div>
+    <p class="tagline">Split a large Excel file by column values — all in your browser, nothing uploaded anywhere.</p>
+  </header>
+
+  <!-- ── Step 1: File Upload ──────────────────────────────── -->
+  <section class="card" aria-label="Step 1: Upload file">
+    <div class="card-title">
+      <span class="step-badge">1</span>
+      Upload Excel File
+    </div>
+
+    <div class="drop-zone" id="drop-zone" role="button" tabindex="0" aria-label="Drop Excel file here or click to browse">
+      <input type="file" id="file-input" accept=".xlsx,.xls" aria-label="Choose Excel file" />
+      <span class="dz-icon" id="dz-icon">📊</span>
+      <p class="dz-label" id="dz-label"><strong>Drop your Excel file here</strong> or click to browse</p>
+      <button class="btn-browse" tabindex="-1" aria-hidden="true">
+        📁 Choose File
+      </button>
+      <p class="dz-hint" id="dz-hint">Supports .xlsx and .xls files</p>
+      <p class="dz-filename" id="dz-filename"></p>
+    </div>
+  </section>
+
+  <!-- ── Step 2 + 3: Sheet & Column ───────────────────────── -->
+  <section class="card" aria-label="Step 2: Configure split">
+    <div class="card-title">
+      <span class="step-badge">2</span>
+      Configure Split
+    </div>
+
+    <!-- Sheet selector (hidden for single-sheet workbooks) -->
+    <div id="sheet-selector-wrapper" class="field-group">
+      <label class="field-label" for="sheet-select">
+        Worksheet
+        <span class="field-hint">— pick the sheet to split</span>
+      </label>
+      <select id="sheet-select" class="field-select">
+        <option value="" disabled selected>— Loading… —</option>
+      </select>
+    </div>
+
+    <!-- Column selector -->
+    <div class="field-group">
+      <label class="field-label" for="col-select">
+        Split by Column
+        <span class="field-hint">— rows will be grouped by the unique values in this column</span>
+      </label>
+      <select id="col-select" class="field-select" disabled>
+        <option value="" disabled selected>— Upload a file first —</option>
+      </select>
+    </div>
+  </section>
+
+  <!-- ── Step 4: Split Button ─────────────────────────────── -->
+  <section class="card" aria-label="Step 3: Run split">
+    <div class="card-title">
+      <span class="step-badge">3</span>
+      Run
+    </div>
+
+    <!-- Global alert (validation / error messages) -->
+    <div id="global-alert" class="alert alert-error" role="alert">
+      <span class="alert-icon" id="global-alert-icon">⚠️</span>
+      <span id="global-alert-msg"></span>
+    </div>
+
+    <button id="split-btn" class="btn-split" disabled aria-live="polite">
+      <span id="split-spinner" class="spinner" style="display:none;" aria-hidden="true"></span>
+      <span id="split-btn-text">Split Now</span>
+    </button>
+  </section>
+
+  <!-- ── Progress ─────────────────────────────────────────── -->
+  <section class="card" id="progress-card" aria-live="polite" aria-label="Processing progress">
+    <div class="card-title">
+      <span class="step-badge">⚙</span>
+      Progress
+    </div>
+
+    <div class="progress-label">
+      <span id="progress-stage">Starting…</span>
+      <span class="pct" id="progress-pct">0%</span>
+    </div>
+    <div class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="progress-track">
+      <div class="progress-fill" id="progress-fill"></div>
+    </div>
+
+    <div class="status-area" id="status-area" aria-label="Processing log"></div>
+  </section>
+
+  <!-- ── Results ───────────────────────────────────────────── -->
+  <section class="card" id="results-card" aria-label="Results">
+    <div class="card-title">
+      <span class="step-badge">✓</span>
+      Done!
+    </div>
+
+    <div class="results-grid">
+      <div class="stat-tile">
+        <div class="stat-value" id="stat-rows">—</div>
+        <div class="stat-label">Rows Processed</div>
+      </div>
+      <div class="stat-tile">
+        <div class="stat-value" id="stat-files">—</div>
+        <div class="stat-label">Files Created</div>
+      </div>
+      <div class="stat-tile">
+        <div class="stat-value" id="stat-size">—</div>
+        <div class="stat-label">ZIP Size</div>
+      </div>
+      <div class="stat-tile">
+        <div class="stat-value" id="stat-time">—</div>
+        <div class="stat-label">Time Taken</div>
+      </div>
+    </div>
+
+    <button id="download-btn" class="btn-download">
+      ⬇ Download ZIP
+    </button>
+
+    <button id="reset-btn" class="reset-link">
+      ↩ Start over / split another file
+    </button>
+  </section>
+
+  <!-- ── Footer ───────────────────────────────────────────── -->
+  <footer class="app-footer">
+    <p>
+      Powered by
+      <a href="https://sheetjs.com/" target="_blank" rel="noopener">SheetJS</a>,
+      <a href="https://stuk.github.io/jszip/" target="_blank" rel="noopener">JSZip</a> &amp;
+      <a href="https://github.com/eligrey/FileSaver.js" target="_blank" rel="noopener">FileSaver.js</a>
+      &nbsp;·&nbsp; Runs entirely in your browser &nbsp;·&nbsp; No data is uploaded
+    </p>
+  </footer>
+
+</div><!-- /page-wrapper -->
+
+<!-- App Script (after DOM) -->
+<script src="app.js"></script>
+</body>
+</html>
