@@ -440,6 +440,12 @@ select.field-select:disabled {
   font-size: .78rem;
   margin-top: 2rem;
 }
+.app-footer .developer-info {
+  font-size: .85rem;
+  color: var(--clr-text-sub);
+  margin-bottom: .4rem;
+}
+.app-footer .developer-info strong { color: var(--clr-text); }
 .app-footer a { color: var(--clr-text-sub); text-decoration: none; }
 .app-footer a:hover { text-decoration: underline; }
 
